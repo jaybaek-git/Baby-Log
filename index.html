@@ -152,7 +152,7 @@ function applyTheme(){let t='dark';try{t=JSON.parse(localStorage.getItem('bl_the
  if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
  document.documentElement.dataset.theme=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f4f5f7':'#0f1115'}
 applyTheme();
-const APP_VERSION='v1.20';
+const APP_VERSION='v1.20.1';
 const DEFAULT_TYPES=[
  {id:'breast',name:'모유수유',emoji:'🤱',color:'#FFD54A',kind:'duration',enabled:true,feed:true,ends:['sleep'],unit:'ml',presets:[10,20,30,40,60],tags:['왼쪽','오른쪽','양쪽']},
  {id:'formula',name:'분유',emoji:'🍼',color:'#FF9F43',kind:'point',enabled:true,feed:true,ends:['sleep'],unit:'ml',presets:[20,40,60,80,100,120],defaultValue:60},
@@ -484,16 +484,20 @@ function dial(o){const sc=h('div',{class:'sc'}),rl=h('div',{class:'rl'});sc.appe
  let raf=0,last=-1;sc.addEventListener('scroll',()=>{if(busy||raf)return;raf=requestAnimationFrame(()=>{raf=0;const i=Math.max(0,Math.min(o.n,Math.round(sc.scrollLeft/o.px)));if(i!==last){last=i;o.on(i)}})},{passive:true});
  const el=h('div',{class:'dial'},sc,h('div',{class:'pt'}));el.go=go;
  requestAnimationFrame(()=>requestAnimationFrame(()=>{build();go(o.idx())}));return el}
-function stepsFor(u){return /℃|°C/.test(u||'')?[-0.5,-0.1,0.1,0.5]:u==='kg'?[-0.1,-0.05,0.05,0.1]:u==='cm'?[-1,-0.5,0.5,1]:[-10,-5,5,10]}
+function stepsFor(u){return /℃|°C/.test(u||'')?[-0.5,-0.1,0.1,0.5]:u==='kg'?[-0.1,-0.01,0.01,0.1]:u==='cm'?[-1,-0.1,0.1,1]:[-10,-5,5,10]}
 function amountBox(val,t,o={}){const u=t.unit||'',steps=stepsFor(u),dec=/℃|°C/.test(u)?1:u==='kg'?2:u==='cm'?1:0;
  const big=h('b',{}),pad=numPad(val);pad.style.display='none';
  const disp=()=>{big.textContent=val.value===''?'-':val.value};val.addEventListener('input',disp);disp();
  const base=()=>{const n=parseFloat(val.value);if(!isNaN(n))return n;const l=events.filter(e=>e.type===t.id&&e.value!=null).sort((a,b)=>new Date(b.start_at)-new Date(a.start_at))[0];return t.defaultValue??(l?+l.value:(u==='ml'?90:u==='kg'?4:u==='cm'?55:36.8))};
  const set=v=>{val.value=String(+v.toFixed(dec));val.dataset.auto='0';val._fresh&&val._fresh();val.dispatchEvent(new Event('input'))};
  return h('div',{},h('div',{class:'bigv',onclick:()=>{pad.style.display=pad.style.display?'':'none'}},big,h('span',{class:'u'},u),h('span',{class:'k'},'✏️ 직접')),
-  (o.dial||dialMode())?(()=>{if(val.value===''){val.value=String(+base().toFixed(dec));disp()}const tc=/℃|°C/.test(u),kg=u==='kg',cm=u==='cm',st=tc?0.1:kg?0.05:cm?0.5:5,mn=tc?34:kg?1:cm?40:0,n=tc?80:kg?280:cm?140:60,lab=i=>tc?(i%5===0?(mn+i*st).toFixed(1):''):kg?(i%10===0?(mn+i*st).toFixed(1):''):cm?(i%10===0?String(mn+i*st):''):(i%4===0?String(i*st):'');
-    const d=dial({n,px:10,big:i=>tc?i%5===0:kg?i%2===0:i%2===0,lab,idx:()=>Math.round((base()-mn)/st),on:i=>{val.value=String(+(mn+i*st).toFixed(dec));val.dataset.auto='0';val._fresh&&val._fresh();val._fromDial=1;val.dispatchEvent(new Event('input'));val._fromDial=0}});
-    val.addEventListener('input',()=>{if(!val._fromDial){const v=parseFloat(val.value);if(!isNaN(v))d.go(Math.round((v-mn)/st))}});return d})()
+  (o.dial||dialMode())?(()=>{if(val.value===''){val.value=String(+base().toFixed(dec));disp()}const tc=/℃|°C/.test(u),kg=u==='kg',cm=u==='cm',fine=kg||cm,st=tc?0.1:kg?0.01:cm?0.1:5;
+    const wrapD=h('div',{});let d,mn,n;
+    const mk=()=>{const b=base();if(kg){mn=Math.max(0.5,Math.floor((b-1)*10)/10);n=200}else if(cm){mn=Math.max(30,Math.floor(b-5));n=100}else if(tc){mn=34;n=80}else{mn=0;n=60}
+     const lab=i=>tc?(i%5===0?(mn+i*st).toFixed(1):''):fine?(i%10===0?(mn+i*st).toFixed(kg?1:0):''):(i%4===0?String(i*st):'');
+     d=dial({n,px:fine?9:10,big:i=>tc?i%5===0:fine?i%5===0:i%2===0,lab,idx:()=>Math.round((base()-mn)/st),on:i=>{val.value=String(+(mn+i*st).toFixed(dec));val.dataset.auto='0';val._fresh&&val._fresh();val._fromDial=1;val.dispatchEvent(new Event('input'));val._fromDial=0}});wrapD.replaceChildren(d)};
+    mk();
+    val.addEventListener('input',()=>{if(!val._fromDial){const v=parseFloat(val.value);if(isNaN(v))return;const k=Math.round((v-mn)/st);if(fine&&(k<0||k>n))mk();else d.go(Math.max(0,Math.min(n,k)))}});return wrapD})()
   :h('div',{class:'stp',style:`grid-template-columns:repeat(${steps.length},1fr)`},steps.map(d=>h('button',{type:'button',onclick:()=>set(Math.max(0,base()+d))},(d>0?'+':'−')+Math.abs(d)))),pad)}
 function timePicker(inp,o={}){
  const md=o.mode||(dialMode()?'dial':'btn');
