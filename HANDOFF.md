@@ -60,3 +60,6 @@
 
 ## 분유 계산기 (v1.19)
 - 탭 id 'mix', renderMix()/mixSettings(). 설정은 config.mix {name,g,ml,swell}. 자동 재렌더 제외(tab!=='mix').
+
+## 밤 수유 간격 (v1.21)
+- config.alarm.night {enabled,start,end,mode:'auto'|'fixed',fixedMin}. _alarm_calc가 마지막 수유 시작(KST)이 밤 창 안이면 night 간격 사용, source='night_auto'|'night_fixed', 결과에 night, night_auto_min, night_samples 추가.
