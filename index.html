@@ -152,7 +152,7 @@ function applyTheme(){let t='dark';try{t=JSON.parse(localStorage.getItem('bl_the
  if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
  document.documentElement.dataset.theme=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f4f5f7':'#0f1115'}
 applyTheme();
-const APP_VERSION='v1.22.3';
+const APP_VERSION='v1.22.4';
 const DEFAULT_TYPES=[
  {id:'breast',name:'모유수유',emoji:'🤱',color:'#FFD54A',kind:'duration',enabled:true,feed:true,ends:['sleep'],unit:'ml',presets:[10,20,30,40,60],tags:['왼쪽','오른쪽','양쪽']},
  {id:'formula',name:'분유',emoji:'🍼',color:'#FF9F43',kind:'point',enabled:true,feed:true,ends:['sleep'],unit:'ml',presets:[20,40,60,80,100,120],defaultValue:60},
@@ -725,7 +725,7 @@ function renderChart(p){
   h('button',{class:'lg'+(hidden.has('_gap')?' off':''),onclick:()=>{hidden.has('_gap')?hidden.delete('_gap'):hidden.add('_gap');LS.set('bl_hidden',[...hidden]);renderTab()}},h('i',{style:'background:none;box-shadow:none;border-left:2px dotted #FFD54A;width:2px;height:10px;border-radius:0'}),'수유 간격'));
  const wrap=h('div',{class:'chartwrap'});p.append(nav,viewBar(),lg,wrap);
  const VW=Math.max(300,wrap.clientWidth||p.clientWidth||360),AXW=24;
- const K=LS.get('bl_big',false)?1.35:1;const BD=!!config.birthDate,AX=0,TOP=Math.round((BD?42:30)*K),HH=22,CH=24*HH,cw=(VW-AXW)/zoomDays,SMALL=cw<34,FOOT=Math.round((SMALL?58:102)*K),W=N*cw,STATS=statCfg().filter(x=>x.on),PH=SMALL?56:76,SH=22+PH+(SMALL?6:14)+8,ST0=TOP+CH+FOOT+10,H=ST0+STATS.length*SH,now=Date.now(),today=+dayStart(new Date());
+ const K=LS.get('bl_big',false)?1.35:1;const BD=!!config.birthDate,AX=0,TOP=Math.round((BD?42:30)*K),HH=22,CH=24*HH,cw=(VW-AXW)/zoomDays,SMALL=cw<34,FOOT=Math.round((SMALL?46:88)*K),W=N*cw,STATS=statCfg().filter(x=>x.on),PH=SMALL?56:76,SH=22+PH+(SMALL?6:14)+8,ST0=TOP+CH+FOOT+10,H=ST0+STATS.length*SH,now=Date.now(),today=+dayStart(new Date());
  const CC=k=>getComputedStyle(document.documentElement).getPropertyValue('--ch-'+k).trim();
  let ax=`<svg width="${AXW}" height="${H}" viewBox="0 0 ${AXW} ${H}">`;
  for(let hr=0;hr<=24;hr+=3)ax+=`<text x="${AXW-4}" y="${TOP+hr*HH+3}" text-anchor="end" font-size="${(9*K).toFixed(1)}" fill="${CC('ax')}">${hr}</text>`;
@@ -790,16 +790,17 @@ function renderChart(p){
   const ml=events.filter(e=>T(e.type).feed&&T(e.type).unit==='ml'&&e.value!=null&&inDay(e)).reduce((t,e)=>t+Number(e.value),0);
   const cx=x+cw/2,fy0=TOP+CH;
   const poos=events.filter(e=>e.type==='diaper'&&inDay(e)&&isPoo(e.note)).sort((a,b)=>new Date(a.start_at)-new Date(b.start_at));
+  const pee=events.filter(e=>e.type==='diaper'&&inDay(e)&&(!isPoo(e.note)||/둘다/.test(e.note||''))).length;
   const pooRow=(cx,y)=>{const n=poos.length,R=(SMALL?2.6:3.4)*K,G=(SMALL?6.2:8.2)*K,maxD=SMALL?3:5,em=SMALL?0:11*K;
    if(!n)return `<text x="${cx}" y="${y+R}" text-anchor="middle" font-size="${((SMALL?8.5:10)*K).toFixed(1)}" fill="${CC('ax')}">${SMALL?'–':'💩–'}</text>`;
    if(n>maxD)return `<text x="${cx}" y="${y+R+1}" text-anchor="middle" font-size="${((SMALL?8.5:10)*K).toFixed(1)}" fill="#C9903F" font-weight="600">${SMALL?n:'💩'+n}</text>`;
    const w=em+n*G,x0=cx-w/2;let o=SMALL?'':`<text x="${x0}" y="${y+R+1}" font-size="${(9*K).toFixed(1)}">💩</text>`;
    poos.forEach((e,k)=>{const si=stoolInfo(e.note),c=si.c?si.c[1]:POO;o+=`<circle cx="${(x0+em+G*k+G/2).toFixed(1)}" cy="${(y).toFixed(1)}" r="${R.toFixed(1)}" fill="${c}" stroke="${CC('mk')}" stroke-width="0.6"/>`});return o};
-  if(SMALL){s+=`<text x="${cx}" y="${fy0+13*K}" text-anchor="middle" font-size="${(8.5*K).toFixed(1)}" fill="${CC('txt')}">${feeds}</text><text x="${cx}" y="${fy0+26*K}" text-anchor="middle" font-size="${(8*K).toFixed(1)}" fill="#FF9F43" font-weight="600">${ml||'-'}</text><text x="${cx}" y="${fy0+39*K}" text-anchor="middle" font-size="${(8.5*K).toFixed(1)}" fill="${CC('txt')}">${dia}</text>`+pooRow(cx,fy0+48*K);return}
-  s+=`<text x="${cx}" y="${fy0+13*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="${CC('txt')}">🍼${feeds}</text><text x="${cx}" y="${fy0+27*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="#FF9F43" font-weight="600">${ml?ml+'ml':'-'}</text><text x="${cx}" y="${fy0+41*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="${CC('txt')}">${T('diaper').emoji}${dia}</text><text x="${cx}" y="${fy0+69*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="${CC('txt')}">😴${(sl/36e5).toFixed(1)}</text>`+pooRow(cx,fy0+55*K-4*K);
+  if(SMALL){s+=`<text x="${cx}" y="${fy0+13*K}" text-anchor="middle" font-size="${(8.5*K).toFixed(1)}" fill="${CC('txt')}">${feeds}</text><text x="${cx}" y="${fy0+26*K}" text-anchor="middle" font-size="${(8*K).toFixed(1)}" fill="#FF9F43" font-weight="600">${ml||'-'}</text><text x="${cx}" y="${fy0+39*K}" text-anchor="middle" font-size="${(8.5*K).toFixed(1)}" fill="${CC('txt')}"><tspan fill="#64B5F6">${pee}</tspan>·<tspan fill="${poos.length?'#C9903F':CC('ax')}">${poos.length}</tspan></text>`;return}
+  s+=`<text x="${cx}" y="${fy0+13*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="${CC('txt')}">🍼${feeds}</text><text x="${cx}" y="${fy0+27*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="#FF9F43" font-weight="600">${ml?ml+'ml':'-'}</text><text x="${cx}" y="${fy0+41*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="${CC('txt')}">💧${pee} <tspan fill="${poos.length?CC('txt'):CC('ax')}">💩${poos.length}</tspan></text><text x="${cx}" y="${fy0+55*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="${CC('txt')}">😴${(sl/36e5).toFixed(1)}</text>`;
   const lastV=id=>events.filter(e=>e.type===id&&e.value!=null&&inDay(e)).sort((a,b)=>new Date(b.start_at)-new Date(a.start_at))[0];
   const tv=lastV('temp'),wv=lastV('weight');
-  s+=`<text x="${cx}" y="${fy0+83*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="${tv?tempCol(tv.value):CC('ax')}" font-weight="${tv?700:400}">${tv?(cw>=60?'🌡':'')+(+tv.value).toFixed(1)+'℃':'🌡-'}</text><text x="${cx}" y="${fy0+97*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="${wv?CC('txt'):CC('ax')}" font-weight="${wv?600:400}">${wv?(cw>=56?'⚖':'')+(+wv.value).toFixed(1)+'kg':'⚖-'}</text>`;
+  s+=`<text x="${cx}" y="${fy0+69*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="${tv?tempCol(tv.value):CC('ax')}" font-weight="${tv?700:400}">${tv?(cw>=60?'🌡':'')+(+tv.value).toFixed(1)+'℃':'🌡-'}</text><text x="${cx}" y="${fy0+83*K}" text-anchor="middle" font-size="${(10*K).toFixed(1)}" fill="${wv?CC('txt'):CC('ax')}" font-weight="${wv?600:400}">${wv?(cw>=56?'⚖':'')+(+wv.value).toFixed(1)+'kg':'⚖-'}</text>`;
  });
  const pills={},gu={};
  const occ={};{const box=(i,x1,x2,y1,y2)=>(occ[i]=occ[i]||[]).push([x1,x2,y1,y2]);
