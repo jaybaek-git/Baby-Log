@@ -152,7 +152,7 @@ function applyTheme(){let t='dark';try{t=JSON.parse(localStorage.getItem('bl_the
  if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
  document.documentElement.dataset.theme=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f4f5f7':'#0f1115'}
 applyTheme();
-const APP_VERSION='v1.22.1';
+const APP_VERSION='v1.22.2';
 const DEFAULT_TYPES=[
  {id:'breast',name:'모유수유',emoji:'🤱',color:'#FFD54A',kind:'duration',enabled:true,feed:true,ends:['sleep'],unit:'ml',presets:[10,20,30,40,60],tags:['왼쪽','오른쪽','양쪽']},
  {id:'formula',name:'분유',emoji:'🍼',color:'#FF9F43',kind:'point',enabled:true,feed:true,ends:['sleep'],unit:'ml',presets:[20,40,60,80,100,120],defaultValue:60},
@@ -381,8 +381,20 @@ const dragEnd=()=>{const b=btnDrag;if(!b)return;btnDrag=null;b.classList.remove(
   ids.splice(from,1);ids.splice(to,0,b.dataset.id);LS.set('bl_order',ids)}
  renderButtons()};
 document.addEventListener('pointerup',dragEnd);document.addEventListener('pointercancel',dragEnd);
+function dupOK(t,at){at=at?new Date(at):new Date();
+ const near=events.filter(e=>e.type===t.id&&(t.daily?+dayStart(new Date(e.start_at))===+dayStart(at):Math.abs(new Date(e.start_at)-at)<=15*6e4)).sort((a,b)=>new Date(b.start_at)-new Date(a.start_at));
+ if(!near.length)return Promise.resolve(true);
+ return new Promise(res=>{let done=false;const fin=v=>{if(done)return;done=true;bg.remove();res(v)};
+  const rows=near.slice(0,3).map(e=>h('div',{style:'padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;font-size:14px'},
+   `${t.emoji} ${fmtMD(e.start_at)} ${fmtHM(e.start_at)} (${agoS(Math.abs(Date.now()-new Date(e.start_at)))} ${new Date(e.start_at)>Date.now()?'후':'전'})`,e.value!=null?` · ${e.value}${t.unit||''}`:'',e.note?` · ${e.note}`:'',h('div',{style:'font-size:12px;color:var(--sub)'},`👤 ${e.created_by||'?'} 기록`)));
+  const bg=h('div',{class:'sheet-bg',style:'z-index:1000'},h('div',{class:'sheet'},h('div',{class:'sheet-h'},h('div',{},'⚠️ 이미 기록이 있어요'),h('button',{class:'x',onclick:()=>fin(false)},'✕')),
+   h('div',{},h('div',{style:'font-size:14px;margin-bottom:8px'},t.daily?`오늘 ${t.name} 기록이 이미 있어요.`:`15분 안에 ${t.name} 기록이 이미 있어요. 같은 걸 두 번 넣는 건 아닌지 확인해 주세요.`),...rows),
+   h('div',{class:'sheet-a'},h('button',{class:'btn',onclick:()=>fin(false)},'취소'),h('button',{class:'btn pri',onclick:()=>fin(true)},'그래도 기록'))));
+  bg.addEventListener('click',e=>{if(e.target===bg)fin(false)});document.body.append(bg)})}
 async function onTap(t){
  if(t.id==='memo'){openMemo();return}
+ const stopping=t.kind==='duration'&&events.some(e=>e.type===t.id&&isOpen(e));
+ if(!stopping&&timeMode(t.id)==='classic'&&!t.unit&&!t.askNote&&!await dupOK(t))return;
  const act=beginAct(`${t.emoji} ${t.name}`);
  try{
   const willEnd=events.filter(e=>(t.ends||[]).includes(e.type)&&isOpen(e));
@@ -564,7 +576,7 @@ function openQuick(t){
  val.addEventListener('input',()=>document.querySelectorAll('.qpre .chip').forEach(b=>b.classList.toggle('sel',b.dataset.v===String(+val.value))));
  const tm=h('input',{type:'datetime-local',value:toLocalInput(new Date())});
  const ha=t.id==='weight'?heightAddon(null):null;
- const save=async v=>{const act=beginAct(`${t.emoji} ${t.name}`);try{
+ const save=async v=>{if(!await dupOK(t,tm.value))return;const act=beginAct(`${t.emoji} ${t.name}`);try{
   const ev=await store.add({type:t.id,start_at:new Date(tm.value).toISOString(),value:(v===''||v==null)?null:Number(v),note:note.value||null});
   const hcm=ha?await ha.commit(ev.start_at):null;if(hcm)ev.value=ev.value;
   closeSheet();await refresh();commitAct(act);
@@ -647,7 +659,7 @@ function renderTabInner(p){
  if(tab==='chart')renderChart(p);else if(tab==='list')renderList(p);else if(tab==='mix')renderMix(p);else renderSettings(p);
 }
 const POO='#9C6B3C',PEE='#7FD3FF';
-const STOOL=[['황금','#E8B23A','ok','황금색'],['초록','#8BC34A','ok','초록색'],['갈색','#8B5A2B','ok','갈색'],['빨강','#C62828','bad','빨간색'],['검정','#2A2A2A','bad','검은색'],['흰색','#ECE8DC','bad','흰색']];
+const STOOL=[['황금','#E8B23A','ok','황금색'],['초록','#689F38','ok','초록색'],['갈색','#8B5A2B','ok','갈색'],['빨강','#C62828','bad','빨간색'],['검정','#2A2A2A','bad','검은색'],['흰색','#ECE8DC','bad','흰색']];
 const isPoo=n=>/대변|둘다|응가|똥/.test(n||'');
 function stoolInfo(n){n=n||'';const c=STOOL.find(x=>n.includes(x[3])||n.includes(x[0]))||(/녹변/.test(n)?STOOL[1]:null);return {c,cons:/묽/.test(n)?'묽음':/단단/.test(n)?'단단함':/보통/.test(n)?'보통':null}}
 function stoolNote(n,c,cons){const base=(n||'').split(' · ')[0]||'대변',w=c?STOOL.find(x=>x[0]===c)[3]:null;return [base,w,cons].filter(Boolean).join(' · ')}
