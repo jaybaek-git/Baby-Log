@@ -152,7 +152,7 @@ function applyTheme(){let t='dark';try{t=JSON.parse(localStorage.getItem('bl_the
  if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
  document.documentElement.dataset.theme=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f4f5f7':'#0f1115'}
 applyTheme();
-const APP_VERSION='v1.21';
+const APP_VERSION='v1.22';
 const DEFAULT_TYPES=[
  {id:'breast',name:'모유수유',emoji:'🤱',color:'#FFD54A',kind:'duration',enabled:true,feed:true,ends:['sleep'],unit:'ml',presets:[10,20,30,40,60],tags:['왼쪽','오른쪽','양쪽']},
  {id:'formula',name:'분유',emoji:'🍼',color:'#FF9F43',kind:'point',enabled:true,feed:true,ends:['sleep'],unit:'ml',presets:[20,40,60,80,100,120],defaultValue:60},
@@ -438,23 +438,27 @@ function toast(msg,o={}){
  const el=$('#toast');el.replaceChildren(h('button',{class:'tx','aria-label':'닫기',onclick:hideToast},'✕'),h('div',{class:'tm'},msg));const row=h('div',{class:'tr'});
  const pick=o.tags&&o.tags.length&&o.shift&&o.ev?{tag:null,time:null}:null;
  const arm=ms=>{clearTimeout(toastTimer);toastTimer=setTimeout(hideToast,ms)};
- const done=()=>{const t=T(o.ev.type);toast(`${t.emoji} ${t.name}${pick.tag?' · '+pick.tag:''} · ${fmtHM(o.ev.start_at)} 저장`,{undo:undoLast})};
+ const done=()=>{const t=T(o.ev.type);toast(`${t.emoji} ${t.name}${o.ev.note?' · '+o.ev.note:''} · ${fmtHM(o.ev.start_at)} 저장${pick.warn?' · ⚠️ 소아과 상담 권장':''}`,{undo:undoLast,ms:pick.warn?5000:undefined})};
  const tagBtns=[],timeBtns=[];
  const mark=()=>{tagBtns.forEach(b=>b.classList.toggle('sel',b.dataset.v===pick.tag));timeBtns.forEach(b=>b.classList.toggle('sel',+b.dataset.v===pick.time))};
  if(o.tags&&o.ev)o.tags.forEach(g=>{const b=h('button',{class:'chip','data-v':g,onclick:async()=>{
    if(!pick){const act=beginAct(`메모 ${g}`);o.ev.note=g;try{await store.update(o.ev);await refresh();commitAct(act);toast(`메모 '${g}' 저장됨`)}catch(e){alert(e.message)}return}
-   pick.tag=g;mark();arm(8000);const act=beginAct(`메모 ${g}`);o.ev.note=g;try{await store.update(o.ev);await refresh();commitAct(act)}catch(e){alert(e.message);return}
-   if(pick.time!=null)done()}},g);tagBtns.push(b);row.append(b)});
+   pick.tag=g;mark();arm(12000);const act=beginAct(`메모 ${g}`);o.ev.note=g;try{await store.update(o.ev);await refresh();commitAct(act)}catch(e){alert(e.message);return}
+   if(o.ev.type==='diaper'&&isPoo(g)){const ni={value:g,addEventListener(){}};pick.needC=true;
+    const sb=stoolBox(ni,async(kind,x)=>{arm(12000);o.ev.note=ni.value;const act=beginAct('변 색깔');try{await store.update(o.ev);await refresh();commitAct(act)}catch(e){alert(e.message);return}if(kind==='c'){pick.needC=!stoolInfo(ni.value).c;if(x[2]==='bad'){pick.warn=true}}if(pick.time!=null&&!pick.needC)done()});
+    sb.style.cssText='width:100%';stoolSlot.replaceChildren(sb)}else{pick.needC=false;stoolSlot.replaceChildren()}
+   if(pick.time!=null&&!pick.needC)done()}},g);tagBtns.push(b);row.append(b)});
+ const stoolSlot=h('div',{});
  if(o.shift&&o.ev){const sh=o.shift,row2=h('div',{class:'tr'});
   [...(pick?[0]:[]),5,10,15].forEach(n=>{const b=h('button',{class:'chip','data-v':n,style:'border:1px solid var(--line2);padding:6px 10px',onclick:async()=>{
    if(pick){pick.time=n;mark();arm(8000)}
    const act=beginAct(`${sh.label} ${n?n+'분 전으로':'지금으로'}`);try{const nt=await applyShift(o,n);await refresh();commitAct(act);
-    if(pick){if(pick.tag)done()}else toast(`${sh.label} ${fmtHM(nt)}(${n}분 전)으로 바꿨어요`,{undo:undoLast})}catch(e){alert(e.message)}}},n?`⏪ ${n}분 전`:'지금');timeBtns.push(b);row2.append(b)});
+    if(pick){if(pick.tag&&!pick.needC)done()}else toast(`${sh.label} ${fmtHM(nt)}(${n}분 전)으로 바꿨어요`,{undo:undoLast})}catch(e){alert(e.message)}}},n?`⏪ ${n}분 전`:'지금');timeBtns.push(b);row2.append(b)});
   el.append(row2)}
  if(o.ev)row.append(h('button',{class:'chip ghost',onclick:()=>{hideToast();openEdit(o.ev,false)}},'수정'));
  if(o.undo)row.append(h('button',{class:'chip ghost',onclick:async()=>{hideToast();try{await o.undo()}catch(e){alert(e.message)}}},'↶ 취소'));
  if(row.children.length)el.append(row);
- if(pick)el.append(h('div',{class:'tm',style:'font-size:12px;opacity:.7;margin-top:4px'},'종류와 시간을 둘 다 고르면 닫혀요'));
+ if(pick){el.append(stoolSlot);el.append(h('div',{class:'tm',style:'font-size:12px;opacity:.7;margin-top:4px'},'종류와 시간을 둘 다 고르면 닫혀요 (대변은 색깔까지)'))}
  el.classList.add('show');arm(o.ms||(pick?8000:(o.shift||o.tags?2500:1500)));toastShownAt=Date.now();
 }
 function closeSheet(){document.querySelectorAll('.sheet-bg').forEach(x=>x.remove())}
@@ -571,7 +575,8 @@ function openQuick(t){
   t.unit?amountBox(val,t):null,
   ha?ha.el:null,
   field('메모',note),
-  t.tags?h('div',{class:'chips'},t.tags.map(g=>h('button',{class:'chip qtag',onclick:e=>{note.value=g;e.currentTarget.parentNode.querySelectorAll('.qtag').forEach(b=>b.style.outline=b===e.currentTarget?'2px solid #FFD54A':'')}},g))):null,
+  t.tags?h('div',{class:'chips'},t.tags.map(g=>h('button',{class:'chip qtag',onclick:e=>{note.value=g;note.dispatchEvent(new Event('input'));e.currentTarget.parentNode.querySelectorAll('.qtag').forEach(b=>b.style.outline=b===e.currentTarget?'2px solid #FFD54A':'')}},g))):null,
+  t.id==='diaper'?stoolBox(note):null,
   timePicker(tm,{label:'시간',mode:timeMode(t.id)}));
  sheet(`${t.emoji} ${t.name}${t.kind==='duration'?' 시작':''}`,body,[h('button',{class:'btn pri',onclick:()=>save(t.unit?val.value:null)},t.kind==='duration'?'시작':'기록')]);
  if(t.askNote)setTimeout(()=>note.focus(),80);
@@ -612,7 +617,7 @@ function openEdit(ev,isNew){
   const paint=()=>valChips.querySelectorAll('button').forEach(b=>b.style.outline=Number(b.dataset.v)===Number(val.value)?'2px solid #FF9F43':'');
   valChips.replaceChildren(...(t.unit&&t.presets?t.presets:[]).map(v=>h('button',{class:'chip big','data-v':v,onclick:()=>{val.value=v;val.dataset.auto='0';val._fresh&&val._fresh();val.dispatchEvent(new Event('input'));paint()}},(v===t.defaultValue?'★ ':'')+v+t.unit)));
   paint();val.oninput=()=>{val.dataset.auto='0';paint()};
-  tags.replaceChildren(...(t.tags||[]).map(g=>h('button',{class:'chip',onclick:()=>{note.value=g}},g)))};
+  tags.replaceChildren(...(t.tags||[]).map(g=>h('button',{class:'chip',onclick:()=>{note.value=g;note.dispatchEvent(new Event('input'))}},g)),...(t.id==='diaper'?[h('div',{style:'flex-basis:100%'},stoolBox(note))]:[]))};
  paintTypes();
  const ha=ev.type==='weight'?heightAddon(isNew?null:heightFor(ev)||null):null;
  const body=h('div',{},h('div',{class:'fld'},h('span',{},'종류'),typeGrid),stF,endF,valF,ha?ha.el:null,field('메모',note),tags,
@@ -642,7 +647,21 @@ function renderTabInner(p){
  if(tab==='chart')renderChart(p);else if(tab==='list')renderList(p);else if(tab==='mix')renderMix(p);else renderSettings(p);
 }
 const POO='#9C6B3C',PEE='#7FD3FF';
-function diaperColor(e){const n=e.note||'';if(/대변|둘다|응가|똥/.test(n))return POO;if(/소변|쉬/.test(n))return PEE;return T('diaper').color}
+const STOOL=[['황금','#E8B23A','ok','황금색'],['초록','#6B8E23','ok','초록색'],['갈색','#8B5A2B','ok','갈색'],['빨강','#C62828','bad','빨간색'],['검정','#2A2A2A','bad','검은색'],['흰색','#ECE8DC','bad','흰색']];
+const isPoo=n=>/대변|둘다|응가|똥/.test(n||'');
+function stoolInfo(n){n=n||'';const c=STOOL.find(x=>n.includes(x[3])||n.includes(x[0]))||(/녹변/.test(n)?STOOL[1]:null);return {c,cons:/묽/.test(n)?'묽음':/단단/.test(n)?'단단함':/보통/.test(n)?'보통':null}}
+function stoolNote(n,c,cons){const base=(n||'').split(' · ')[0]||'대변',w=c?STOOL.find(x=>x[0]===c)[3]:null;return [base,w,cons].filter(Boolean).join(' · ')}
+function stoolBox(note,onPick){const box=h('div',{class:'stb'});
+ const paint=()=>{if(!isPoo(note.value)){box.replaceChildren();return}const si=stoolInfo(note.value),more=box._more||(si.c&&['검정','흰색'].includes(si.c[0]));
+  const cb=x=>h('button',{type:'button',class:'chip',style:`padding:6px 10px;${si.c&&si.c[0]===x[0]?'outline:2px solid #FFD54A;':''}${x[2]==='bad'?'border-color:#d64545;':''}`,onclick:()=>{note.value=stoolNote(note.value,si.c&&si.c[0]===x[0]?null:x[0],si.cons);paint();onPick&&onPick('c',x)}},h('i',{style:`display:inline-block;width:14px;height:14px;border-radius:50%;background:${x[1]};border:1px solid #8888;vertical-align:-2px;margin-right:5px`}),x[0]+(x[0]==='초록'?'(녹변)':''));
+  const kb=k=>h('button',{type:'button',class:'chip',style:`padding:6px 10px;${si.cons===k?'outline:2px solid #FFD54A':''}`,onclick:()=>{note.value=stoolNote(note.value,si.c&&si.c[0],si.cons===k?null:k);paint();onPick&&onPick('k',k)}},k==='묽음'?'💧 묽음':k==='단단함'?'●● 단단함':'보통');
+  box.replaceChildren(h('div',{style:'font-size:13px;color:var(--sub);margin:2px 0 4px'},'💩 변 색깔'),
+   h('div',{class:'chips',style:'margin:0 0 4px'},...STOOL.slice(0,4).map(cb),...(more?STOOL.slice(4).map(cb):[h('button',{type:'button',class:'chip',style:'padding:6px 10px',onclick:()=>{box._more=1;paint()}},'다른 색 ▸')])),
+   ...(si.c&&si.c[2]==='bad'?[h('div',{style:'font-size:12px;color:#d64545;margin:0 0 6px'},'⚠️ 이 색은 소아과 상담이 필요할 수 있어요. 기저귀 사진을 찍어 두세요.')]:[]),
+   h('div',{style:'font-size:13px;color:var(--sub);margin:2px 0 4px'},'굳기 (선택)'),
+   h('div',{class:'chips',style:'margin:0 0 8px'},['묽음','보통','단단함'].map(kb)))};
+ note.addEventListener('input',paint);box.paint=paint;paint();return box}
+function diaperColor(e){const n=e.note||'';if(isPoo(n)){const si=stoolInfo(n);return si.c?si.c[1]:POO}if(/소변|쉬/.test(n))return PEE;return T('diaper').color}
 function tubSvg(cx,cy,c,st){const f=v=>v.toFixed(1);
  return `<path d="M${f(cx-4.6)} ${f(cy-1)}V${f(cy-5.2)}Q${f(cx-4.6)} ${f(cy-6.6)} ${f(cx-3.2)} ${f(cy-6.6)}H${f(cx-2.2)}" fill="none" stroke="${c}" stroke-width="1.3" stroke-linecap="round"/>`+
   `<path d="M${f(cx-6.4)} ${f(cy-1.6)}H${f(cx+6.4)}V${f(cy+0.4)}H${f(cx+5.6)}L${f(cx+4.8)} ${f(cy+3.4)}Q${f(cx+4.3)} ${f(cy+5)} ${f(cx+2.6)} ${f(cy+5)}H${f(cx-2.6)}Q${f(cx-4.3)} ${f(cy+5)} ${f(cx-4.8)} ${f(cy+3.4)}L${f(cx-5.6)} ${f(cy+0.4)}H${f(cx-6.4)}Z" fill="${c}" stroke="${st}" stroke-width=".8" stroke-linejoin="round"/>`+
@@ -730,7 +749,7 @@ function renderChart(p){
    if(isDur(o)){const y0=fy(o.s,ds),y1=fy(o.t,ds),op=isOpen(e);s+=`<rect data-id="${esc(e.id)}" x="${x0}" y="${y0}" width="${inner}" height="${Math.max(8,y1-y0)}" rx="3" fill="${t.color}" fill-opacity="${op?.5:.95}"${op?` stroke="${t.color}" stroke-dasharray="3 2"`:''}/>`}
    else{const y=fy(o.s,ds),bh=LS.get('bl_gapMode','smart')==='bar'?11*K:8;s+=`<rect x="${x0}" y="${y-bh/2}" width="${inner}" height="${bh}" rx="3" fill="${t.color}"/><rect data-id="${esc(e.id)}" x="${x0}" y="${y-9}" width="${inner}" height="18" fill="transparent"/>`}});
   L3.forEach(o=>{const e=o.e,t=T(e.type),y=fy(o.s,ds);
-   if(e.type==='diaper'){const c=diaperColor(e),r=Math.min(6.5*K,cw*.3),dx=x0+r*1.2,dy=CLY(y-4,r);s+=`<path d="${diaperPath(dx,dy,r)}" fill="${c}" stroke="${CC('mk')}" stroke-width="1.1" stroke-linejoin="round"/><line x1="${dx-r*1.05}" x2="${dx+r*1.05}" y1="${dy-r*0.45}" y2="${dy-r*0.45}" stroke="${CC('mk')}" stroke-width="0.7" stroke-opacity=".6"/>`;
+   if(e.type==='diaper'){const c=diaperColor(e),r=Math.min(6.5*K,cw*.3),dx=x0+r*1.2,dy=CLY(y-4,r);s+=`<path d="${diaperPath(dx,dy,r)}" fill="${c}" stroke="${CC('mk')}" stroke-width="1.1" stroke-linejoin="round"/><line x1="${dx-r*1.05}" x2="${dx+r*1.05}" y1="${dy-r*0.45}" y2="${dy-r*0.45}" stroke="${CC('mk')}" stroke-width="0.7" stroke-opacity=".6"/>`;{const si=isPoo(e.note)?stoolInfo(e.note):{};const sy=dy+r*1.25;if(si.cons==='묽음')s+=`<path d="M${dx},${(sy-r*0.5).toFixed(1)} Q${(dx+r*0.38).toFixed(1)},${(sy-r*0.05).toFixed(1)} ${dx},${(sy+r*0.3).toFixed(1)} Q${(dx-r*0.38).toFixed(1)},${(sy-r*0.05).toFixed(1)} ${dx},${(sy-r*0.5).toFixed(1)}Z" fill="#3B9BEA"/>`;else if(si.cons==='단단함')s+=`<circle cx="${(dx-r*0.3).toFixed(1)}" cy="${sy.toFixed(1)}" r="${(r*0.2).toFixed(1)}" fill="${CC('mk')}"/><circle cx="${(dx+r*0.3).toFixed(1)}" cy="${sy.toFixed(1)}" r="${(r*0.2).toFixed(1)}" fill="${CC('mk')}"/>`}
     s+=`<rect data-id="${esc(e.id)}" x="${dx-11}" y="${dy-10}" width="22" height="20" fill="transparent"/>`;return}
    s+=`<rect x="${cxm-inner*.22}" y="${y-4}" width="${inner*.44}" height="8" rx="4" fill="${t.color}" stroke="${CC('mk')}" stroke-width="1"/>`;
    s+=`<rect data-id="${esc(e.id)}" x="${cxm-12}" y="${y-10}" width="24" height="20" fill="transparent"/>`});
