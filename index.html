@@ -152,7 +152,7 @@ function applyTheme(){let t='dark';try{t=JSON.parse(localStorage.getItem('bl_the
  if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
  document.documentElement.dataset.theme=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f4f5f7':'#0f1115'}
 applyTheme();
-const APP_VERSION='v1.22.7';
+const APP_VERSION='v1.22.8';
 const DEFAULT_TYPES=[
  {id:'breast',name:'모유수유',emoji:'🤱',color:'#FFD54A',kind:'duration',enabled:true,feed:true,ends:['sleep'],unit:'ml',presets:[10,20,30,40,60],tags:['왼쪽','오른쪽','양쪽']},
  {id:'formula',name:'분유',emoji:'🍼',color:'#FF9F43',kind:'point',enabled:true,feed:true,ends:['sleep'],unit:'ml',presets:[20,40,60,80,100,120],defaultValue:60},
@@ -661,8 +661,8 @@ function renderTabInner(p){
 const POO='#9C6B3C',PEE='#7FD3FF';
 const STOOL=[['황금','#E8B23A','ok','황금색'],['초록','#689F38','ok','초록색'],['갈색','#8B5A2B','ok','갈색'],['빨강','#C62828','bad','빨간색'],['검정','#2A2A2A','bad','검은색'],['흰색','#ECE8DC','bad','흰색']];
 const isPoo=n=>/대변|둘다|응가|똥/.test(n||'');
-function stoolInfo(n){n=n||'';const c=STOOL.find(x=>n.includes(x[3])||n.includes(x[0]))||(/녹변/.test(n)?STOOL[1]:null);return {c,cons:/묽/.test(n)?'묽음':/단단/.test(n)?'단단함':/보통/.test(n)?'보통':null}}
-function stoolNote(n,c,cons){const base=(n||'').split(' · ')[0]||'대변',w=c?STOOL.find(x=>x[0]===c)[3]:null;return [base,w,cons].filter(Boolean).join(' · ')}
+function stoolInfo(n){n=n||'';const c=STOOL.find(x=>n.includes(x[3])||n.includes(x[0]))||(/녹변/.test(n)?STOOL[1]:null);return {c,cons:/묽/.test(n)?'묽음':/단단/.test(n)?'단단함':/보통/.test(n)?'보통':null,small:/소량|조금/.test(n)}}
+function stoolNote(n,c,cons,sm){const parts=(n||'').split(' · '),base=parts[0]||'대변',w=c?STOOL.find(x=>x[0]===c)[3]:null;if(sm===undefined)sm=parts.slice(1).includes('소량');return [base,w,cons,(sm&&!/소량/.test(base))?'소량':null].filter(Boolean).join(' · ')}
 function stoolBox(note,onPick){const box=h('div',{class:'stb'});
  const paint=()=>{if(!isPoo(note.value)){box.replaceChildren();return}const si=stoolInfo(note.value),more=box._more||(si.c&&['검정','흰색'].includes(si.c[0]));
   const cb=x=>h('button',{type:'button',class:'chip',style:`padding:6px 10px;${si.c&&si.c[0]===x[0]?'outline:2px solid #FFD54A;':''}${x[2]==='bad'?'border-color:#d64545;':''}`,onclick:()=>{note.value=stoolNote(note.value,si.c&&si.c[0]===x[0]?null:x[0],si.cons);paint();onPick&&onPick('c',x)}},h('i',{style:`display:inline-block;width:14px;height:14px;border-radius:50%;background:${x[1]};border:1px solid #8888;vertical-align:-2px;margin-right:5px`}),x[0]+(x[0]==='초록'?'(녹변)':''));
@@ -670,8 +670,8 @@ function stoolBox(note,onPick){const box=h('div',{class:'stb'});
   box.replaceChildren(h('div',{style:'font-size:13px;color:var(--sub);margin:2px 0 4px'},'💩 변 색깔'),
    h('div',{class:'chips',style:'margin:0 0 4px'},...STOOL.slice(0,4).map(cb),...(more?STOOL.slice(4).map(cb):[h('button',{type:'button',class:'chip',style:'padding:6px 10px',onclick:()=>{box._more=1;paint()}},'다른 색 ▸')])),
    ...(si.c&&si.c[2]==='bad'?[h('div',{style:'font-size:12px;color:#d64545;margin:0 0 6px'},'⚠️ 이 색은 소아과 상담이 필요할 수 있어요. 기저귀 사진을 찍어 두세요.')]:[]),
-   h('div',{style:'font-size:13px;color:var(--sub);margin:2px 0 4px'},'굳기 (선택)'),
-   h('div',{class:'chips',style:'margin:0 0 8px'},['묽음','보통','단단함'].map(kb)))};
+   h('div',{style:'font-size:13px;color:var(--sub);margin:2px 0 4px'},'굳기 · 양 (선택)'),
+   h('div',{class:'chips',style:'margin:0 0 8px'},...['묽음','보통','단단함'].map(kb),h('button',{type:'button',class:'chip',style:`padding:6px 10px;${si.small?'outline:2px solid #FFD54A':''}`,onclick:()=>{note.value=stoolNote(note.value,si.c&&si.c[0],si.cons,!si.small);paint();onPick&&onPick('s')}},'◐ 소량')))};
  note.addEventListener('input',paint);box.paint=paint;paint();return box}
 function diaperColor(e){const n=e.note||'';if(isPoo(n)){const si=stoolInfo(n);return si.c?si.c[1]:POO}if(/소변|쉬/.test(n))return PEE;return T('diaper').color}
 function tubSvg(cx,cy,c,st){const f=v=>v.toFixed(1);
@@ -763,7 +763,9 @@ function renderChart(p){
    if(isDur(o)){const y0=fy(o.s,ds),y1=fy(o.t,ds),op=isOpen(e);s+=`<rect data-id="${esc(e.id)}" x="${x0}" y="${y0}" width="${inner}" height="${Math.max(8,y1-y0)}" rx="3" fill="${t.color}" fill-opacity="${op?.5:.95}"${op?` stroke="${t.color}" stroke-dasharray="3 2"`:''}/>`}
    else{const y=fy(o.s,ds),bh=LS.get('bl_gapMode','smart')==='bar'?11*K:8;s+=`<rect x="${x0}" y="${y-bh/2}" width="${inner}" height="${bh}" rx="3" fill="${t.color}"/><rect data-id="${esc(e.id)}" x="${x0}" y="${y-9}" width="${inner}" height="18" fill="transparent"/>`}});
   L3.forEach(o=>{const e=o.e,t=T(e.type),y=fy(o.s,ds);
-   if(e.type==='diaper'){const c=diaperColor(e),r=Math.min(6.5*K,cw*.3),dx=x0+r*1.2,dy=CLY(y-4,r);s+=`<path d="${diaperPath(dx,dy,r)}" fill="${c}" stroke="${CC('mk')}" stroke-width="1.1" stroke-linejoin="round"/><line x1="${dx-r*1.05}" x2="${dx+r*1.05}" y1="${dy-r*0.45}" y2="${dy-r*0.45}" stroke="${CC('mk')}" stroke-width="0.7" stroke-opacity=".6"/>`;{const si=isPoo(e.note)?stoolInfo(e.note):{};const sy=dy+r*1.25;if(si.cons==='묽음')s+=`<path d="M${dx},${(sy-r*0.5).toFixed(1)} Q${(dx+r*0.38).toFixed(1)},${(sy-r*0.05).toFixed(1)} ${dx},${(sy+r*0.3).toFixed(1)} Q${(dx-r*0.38).toFixed(1)},${(sy-r*0.05).toFixed(1)} ${dx},${(sy-r*0.5).toFixed(1)}Z" fill="#3B9BEA"/>`;else if(si.cons==='단단함')s+=`<circle cx="${(dx-r*0.3).toFixed(1)}" cy="${sy.toFixed(1)}" r="${(r*0.2).toFixed(1)}" fill="${CC('mk')}"/><circle cx="${(dx+r*0.3).toFixed(1)}" cy="${sy.toFixed(1)}" r="${(r*0.2).toFixed(1)}" fill="${CC('mk')}"/>`}
+   if(e.type==='diaper'){const c=diaperColor(e),r=Math.min(6.5*K,cw*.3),dx=x0+r*1.2,dy=CLY(y-4,r),sm=isPoo(e.note)&&stoolInfo(e.note).small,cid='sm'+String(e.id).replace(/[^a-z0-9]/gi,'');
+    if(sm)s+=`<clipPath id="${cid}"><rect x="${dx-r*1.3}" y="${dy+r*0.1}" width="${r*2.6}" height="${r*1.2}"/></clipPath><path d="${diaperPath(dx,dy,r)}" fill="${c}" fill-opacity=".3"/><path d="${diaperPath(dx,dy,r)}" fill="${c}" clip-path="url(#${cid})"/>`;
+    s+=`<path d="${diaperPath(dx,dy,r)}" fill="${sm?'none':c}" stroke="${CC('mk')}" stroke-width="1.1" stroke-linejoin="round"/><line x1="${dx-r*1.05}" x2="${dx+r*1.05}" y1="${dy-r*0.45}" y2="${dy-r*0.45}" stroke="${CC('mk')}" stroke-width="0.7" stroke-opacity=".6"/>`;{const si=isPoo(e.note)?stoolInfo(e.note):{};const sy=dy+r*1.25;if(si.cons==='묽음')s+=`<path d="M${dx},${(sy-r*0.5).toFixed(1)} Q${(dx+r*0.38).toFixed(1)},${(sy-r*0.05).toFixed(1)} ${dx},${(sy+r*0.3).toFixed(1)} Q${(dx-r*0.38).toFixed(1)},${(sy-r*0.05).toFixed(1)} ${dx},${(sy-r*0.5).toFixed(1)}Z" fill="#3B9BEA"/>`;else if(si.cons==='단단함')s+=`<circle cx="${(dx-r*0.3).toFixed(1)}" cy="${sy.toFixed(1)}" r="${(r*0.2).toFixed(1)}" fill="${CC('mk')}"/><circle cx="${(dx+r*0.3).toFixed(1)}" cy="${sy.toFixed(1)}" r="${(r*0.2).toFixed(1)}" fill="${CC('mk')}"/>`}
     s+=`<rect data-id="${esc(e.id)}" x="${dx-11}" y="${dy-10}" width="22" height="20" fill="transparent"/>`;return}
    s+=`<rect x="${cxm-inner*.22}" y="${y-4}" width="${inner*.44}" height="8" rx="4" fill="${t.color}" stroke="${CC('mk')}" stroke-width="1"/>`;
    s+=`<rect data-id="${esc(e.id)}" x="${cxm-12}" y="${y-10}" width="24" height="20" fill="transparent"/>`});
